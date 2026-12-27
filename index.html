@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="et" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#050608">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>CC Nailz Finantsäpp</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon-192.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-192.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<div class="liquid-bg no-print" aria-hidden="true">
+  <div class="aurora-orb orb-1"></div>
+  <div class="aurora-orb orb-2"></div>
+</div>
+
+<div class="container">
+  <header class="topbar no-print">
+    <div class="brand">
+      <h1><span>CC NAILZ</span> Finants</h1>
+      <small id="net-status-text">100% offline-valmis • IndexedDB</small>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="offline-pill" class="offline-pill">Offline-valmis</span>
+      <button id="theme-toggle" class="btn btn-outline btn-icon" type="button" title="Vaheta teemat">☀️</button>
+    </div>
+  </header>
+
+  <div class="quick-bar no-print">
+    <button class="btn" type="button" onclick="openExpenseModal()">+ Kulu</button>
+    <button class="btn" type="button" onclick="openIncomeModal()">+ Tulu</button>
+    <button class="btn btn-outline" type="button" onclick="triggerReceiptPick()">📷 Arve</button>
+  </div>
+
+  <input id="quick-file-input" type="file" accept="image/*,.pdf,application/pdf" capture="environment" class="hidden">
+
+  <div class="period-scroll no-print" id="period-pills">
+    <button class="pill active" type="button" data-period="all">Kõik</button>
+    <button class="pill" type="button" data-period="this-month">See kuu</button>
+    <button class="pill" type="button" data-period="prev-month">Eelmine kuu</button>
+    <button class="pill" type="button" data-period="this-year">See aasta</button>
+  </div>
+
+  <!-- VAADE 1: TÖÖLAUD -->
+  <section id="view-dashboard">
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:15.5px;">Kuude ülevaade (Tulud vs Kulud)</h2>
+      <div id="monthly-bars"></div>
+    </div>
+  </section>
+
+  <!-- VAADE 2: KULUD -->
+  <section id="view-kulud" class="hidden">
+    <div class="card">
+      <input type="text" id="filter-kulu-q" placeholder="Otsi tarnijat, arve nr või kirjeldust...">
+    </div>
+    <div id="kulud-list" class="entry-list"></div>
+  </section>
+
+  <!-- VAADE 3: TULUD -->
+  <section id="view-tulud" class="hidden">
+    <div class="card">
+      <input type="text" id="filter-tulu-q" placeholder="Otsi teenust või klienti...">
+    </div>
+    <div id="tulud-list" class="entry-list"></div>
+  </section>
+
+  <!-- VAADE 4: ARUANDED & VARUNDUS -->
+  <section id="view-aruanne" class="hidden">
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:16px;">Eksport ja varukoopiad</h2>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn" type="button" onclick="exportBackup()">💾 Laadi alla JSON varukoopia</button>
+        <label class="btn btn-outline" style="margin:0;cursor:pointer;">
+          📥 Impordi JSON varukoopia (andmed.json)
+          <input type="file" id="import-json-input" accept=".json,application/json" class="hidden">
+        </label>
+        <button class="btn btn-outline" type="button" onclick="exportCSV('kulud')">📄 Kulud (CSV, UTF-8)</button>
+        <button class="btn btn-outline" type="button" onclick="exportCSV('tulud')">📄 Tulud (CSV, UTF-8)</button>
+        <button class="btn btn-outline" type="button" onclick="window.print()">🖨️ Prindi raamatupidaja koond</button>
+      </div>
+    </div>
+
+    <div class="card" id="print-summary-card">
+      <h2 style="margin:0 0 10px;font-size:16px;">Raamatupidamise koond</h2>
+      <div id="print-summary-body" class="small"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ALUMINE UJUV DOCK -->
+<nav class="bottom-dock no-print">
+  <button class="dock-btn active" type="button" data-view="dashboard"><span class="ico">📊</span>Töölaud</button>
+  <button class="dock-btn" type="button" data-view="kulud"><span class="ico">🧾</span>Kulud</button>
+  <button class="dock-btn" type="button" data-view="tulud"><span class="ico">💶</span>Tulud</button>
+  <button class="dock-btn" type="button" data-view="aruanne"><span class="ico">⚙️</span>Varundus</button>
+</nav>
+
+<!-- KULU MODAAL -->
+<div id="expense-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="exp-modal-title" style="margin:0;">Lisa kulu</h3>
+      <button class="btn btn-outline btn-sm" type="button" onclick="closeModal('expense-modal')">✕</button>
+    </div>
+    <form id="expense-form">
+      <input type="hidden" id="exp-id">
+      <input type="hidden" id="exp-fileId">
+      <div class="row-2">
+        <div>
+          <label>Kuupäev *</label>
+          <input type="date" id="exp-date" required>
+        </div>
+        <div>
+          <label>Arve nr</label>
+          <input type="text" id="exp-invoiceNo" placeholder="nt WP42576">
+        </div>
+      </div>
+      <label>Tarnija *</label>
+      <input type="text" id="exp-supplier" required placeholder="nt Salong Mereneid OÜ">
+      <div class="row-2">
+        <div>
+          <label>Kategooria</label>
+          <select id="exp-category"></select>
+        </div>
+        <div>
+          <label>KM määr (%)</label>
+          <select id="exp-vatRate">
+            <option value="24">24% KM</option>
+            <option value="0">0% KM</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div>
+          <label>Kokku (KM-ga) € *</label>
+          <input type="number" step="0.01" id="exp-total" required placeholder="0.00">
+        </div>
+        <div>
+          <label>Ettevõtluse osakaal (%)</label>
+          <input type="number" id="exp-bizPct" value="100" min="0" max="100">
+        </div>
+      </div>
+      <div class="row-2">
+        <div>
+          <label>Makseviis</label>
+          <select id="exp-method">
+            <option value="Kaart">Kaart</option>
+            <option value="Ülekanne">Ülekanne</option>
+            <option value="Sularaha">Sularaha</option>
+          </select>
+        </div>
+        <div>
+          <label>Staatus</label>
+          <select id="exp-status">
+            <option value="Makstud">Makstud</option>
+            <option value="Tasumata">Tasumata</option>
+            <option value="Arve puudub">Arve puudub</option>
+          </select>
+        </div>
+      </div>
+      <label>Kirjeldus</label>
+      <input type="text" id="exp-desc" placeholder="Tooted või teenus">
+      <div id="exp-file-info" class="small muted" style="margin-top:8px;"></div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="btn" type="submit" style="flex:1;">Salvesta kulu</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- TULU MODAAL -->
+<div id="income-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="inc-modal-title" style="margin:0;">Lisa tulu</h3>
+      <button class="btn btn-outline btn-sm" type="button" onclick="closeModal('income-modal')">✕</button>
+    </div>
+    <form id="income-form">
+      <input type="hidden" id="inc-id">
+      <div class="row-2">
+        <div>
+          <label>Kuupäev *</label>
+          <input type="date" id="inc-date" required>
+        </div>
+        <div>
+          <label>Summa (€) *</label>
+          <input type="number" step="0.01" id="inc-gross" required placeholder="0.00">
+        </div>
+      </div>
+      <label>Teenus / toode *</label>
+      <input type="text" id="inc-service" required placeholder="nt Modelleeritud geellakkimine">
+      <div class="row-2">
+        <div>
+          <label>Klient</label>
+          <input type="text" id="inc-client" placeholder="Kliendi nimi">
+        </div>
+        <div>
+          <label>KM määr (%)</label>
+          <select id="inc-vatRate">
+            <option value="0">0% KM</option>
+            <option value="24">24% KM</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-2">
+        <div>
+          <label>Makseviis</label>
+          <select id="inc-method">
+            <option value="Ettevõtluskonto / ülekanne">Ettevõtluskonto / ülekanne</option>
+            <option value="Kaart">Kaart</option>
+            <option value="Sularaha">Sularaha</option>
+          </select>
+        </div>
+        <div>
+          <label>Staatus</label>
+          <select id="inc-status">
+            <option value="Laekunud">Laekunud</option>
+            <option value="Ootel">Ootel</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="btn" type="submit" style="flex:1;">Salvesta tulu</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container" class="toast-container"></div>
+
+<script src="./db.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

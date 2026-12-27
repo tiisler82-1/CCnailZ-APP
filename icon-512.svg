@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="116" fill="#050608"/>
+  <rect x="18" y="18" width="476" height="476" rx="102" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="4"/>
+  <text x="256" y="278" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="800" font-size="168" fill="#10B981">CC</text>
+  <text x="256" y="378" text-anchor="middle" font-family="-apple-system,sans-serif" font-weight="600" font-size="56" fill="#F59E0B">NAILZ</text>
+</svg>
